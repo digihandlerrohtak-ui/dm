@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CONSUMER
+  LISTER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  DEACTIVATED
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum EntityType {
+  FOUNDER
+  COMPANY
+}
+
+model User {
+  id          String        @id @default(cuid())
+  email       String        @unique
+  name        String?
+  role        UserRole      @default(CONSUMER)
+  status      UserStatus    @default(ACTIVE)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  foundersCreated Founder[] @relation("FounderCreatedBy")
+  foundersUpdated Founder[] @relation("FounderUpdatedBy")
+  companiesCreated Company[] @relation("CompanyCreatedBy")
+  companiesUpdated Company[] @relation("CompanyUpdatedBy")
+
+  claims      OwnershipClaim[]
+  logs        ActivityLog[]
+}
+
+model Founder {
+  id           String        @id @default(cuid())
+  name         String
+  headline     String?
+  location     String?
+  industryTags String[]      @default([])
+  bio          String?
+  links        Json?
+  createdById  String
+  updatedById  String
+  status       ListingStatus @default(PENDING)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  createdBy User @relation("FounderCreatedBy", fields: [createdById], references: [id])
+  updatedBy User @relation("FounderUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([updatedAt])
+  @@index([status])
+  @@index([location])
+}
+
+model Company {
+  id           String        @id @default(cuid())
+  name         String
+  stage        String?
+  industryTags String[]      @default([])
+  location     String?
+  website      String?
+  description  String?
+  createdById  String
+  updatedById  String
+  status       ListingStatus @default(PENDING)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  createdBy User @relation("CompanyCreatedBy", fields: [createdById], references: [id])
+  updatedBy User @relation("CompanyUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([updatedAt])
+  @@index([status])
+  @@index([location])
+}
+
+model OwnershipClaim {
+  id         String     @id @default(cuid())
+  userId     String
+  entityType EntityType
+  entityId   String
+  verified   Boolean    @default(false)
+  createdAt  DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@unique([entityType, entityId, userId])
+}
+
+model ActivityLog {
+  id         String     @id @default(cuid())
+  userId     String
+  action     String
+  entityType EntityType?
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([action])
+}
